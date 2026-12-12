@@ -1531,6 +1531,27 @@ applyFlowLang();
     });
 });
 
+// 12.12: на телефоне футер («Contact Us · Privacy · Legal · Worldwide») при открытой
+// клавиатуре подпрыгивал вверх и залезал на кнопку. В оригинале PayPal во время ввода
+// футера не видно. Прячем его, пока фокус в текстовом поле flow (только тач-устройства;
+// условие проверяется в момент события, т.к. при загрузке страницы matches может быть ложным).
+{
+    const KB_FIELD = '#flow input:not([type="radio"]):not([type="checkbox"])';
+    document.addEventListener('focusin', function (e) {
+        if (!IS_TOUCH_FLOW.matches) return;
+        if (e.target && e.target.matches && e.target.matches(KB_FIELD)) {
+            document.body.classList.add('flow-kb');
+        }
+    });
+    document.addEventListener('focusout', function (e) {
+        if (!(e.target && e.target.matches && e.target.matches(KB_FIELD))) return;
+        const nx = e.relatedTarget;
+        if (!(nx && nx.matches && nx.matches(KB_FIELD))) {
+            document.body.classList.remove('flow-kb');
+        }
+    });
+}
+
 if (CONFIG.SETTINGS.debug) {
     console.log('✅ app.js loaded');
 }

@@ -1192,6 +1192,10 @@ html, body {
 #flow .card.ppx .error-message { margin-top: 14px; }
 
 #flow .pp-footer { background: #fff; padding: 30px 16px 34px; margin-top: 40px; }
+/* 12.12: открыта клавиатура (фокус в поле ввода на телефоне) — футер не должен
+   подпрыгивать вверх поверх кнопок; в оригинале PayPal во время ввода его не видно.
+   !important — потому что showScreen() в app.js ставит футеру инлайн display:block */
+body.flow-kb #flow .pp-footer { display: none !important; }
 #flow .pp-footer .pp-footer-links {
     display: flex;
     flex-wrap: wrap;
