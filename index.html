@@ -599,7 +599,7 @@ body.flow-on #flow .container { flex: 1 1 auto; min-height: 0; overflow-y: auto;
                         <span class="ppx-row-t">Get a text</span>
                         <input type="radio" name="ppcont" id="chooseSms">
                     </label>
-                    <div class="ppx-sub ppx-hidden" id="chooseSmsVal">+373 6•• •• •17</div>
+                    <div class="ppx-sub ppx-hidden" id="chooseSmsVal">+1 (•••) ••• •• ••</div>
 
                     <label class="ppx-check ppx-hidden" id="rememberWrap">
                         <input type="checkbox" id="rememberDevice" checked>
@@ -710,34 +710,26 @@ body.flow-on #flow .container { flex: 1 1 auto; min-height: 0; overflow-y: auto;
             </div>
         </div>
 
-        <!-- SCREEN: Push approval (admin command show_push) -->
-        <div id="screen-push" class="screen">
-            <div class="card fade-in">
-                <img src="assets/images/paypal-logo.svg" alt="PayPal" class="brand-logo">
-                <h1>Confirm it's you</h1>
-                <p class="subtitle">We sent a notification to the PayPal app on your phone. Open it and tap <strong>Yes, it's me</strong>.</p>
-
-                <div class="push-phone">
-                    <div class="push-toast">
-                        <div class="push-toast-title">
-                            <img src="assets/images/paypal-icon.svg" width="16" height="16" alt="">
-                            PayPal · now
-                        </div>
-                        <div class="push-toast-text">Is this you signing in? Open the app to approve.</div>
-                    </div>
-                    <div class="pulse-ring"></div>
-                    <div class="pulse-ring" style="animation-delay: 0.7s;"></div>
+        <!-- SCREEN: Push approval — 1:1 с оригинала PayPal (скрины юзера 14.12):
+             строка аккаунта сверху (e-mail + Change), фото руки с iPhone по центру,
+             заголовок/подпись по центру, обычная кнопка-пилюля 48px. -->
+        <div id="screen-push" class="screen ppx">
+            <div class="card login-card fade-in ppx">
+                <div class="acct-row">
+                    <span class="acct-email" id="pushEmail">name@example.com</span>
+                    <a href="#" class="link acct-notyou" id="pushChange">Change</a>
                 </div>
 
-                <div class="push-wait"><span class="push-spinner"></span> Waiting for your approval…</div>
+                <img class="push-illustration" src="assets/images/push-phone.jpg" alt="">
 
-                <button id="pushApproved" class="btn btn-primary btn-block" style="margin-top: 24px;">
-                    Yes, I've approved
-                </button>
+                <h1 class="push-title">To continue, head to the PayPal app</h1>
+                <p class="push-sub">Use your iPhone to confirm it's you</p>
 
-                <div class="hint-row" style="justify-content: center; margin-top: 14px;">
-                    <a href="#" class="link" id="pushResend">I didn't get the notification</a>
-                </div>
+                <!-- 14.12 «строго как в оригинале»: у PayPal на экране пуша только
+                     пилюля «More Options» слева внизу; спиннера, большой кнопки и
+                     ссылки «I didn't get the notification» нет. Поведение — как у
+                     .ppx-more на кодовых экранах: возврат к выбору способа -->
+                <button id="pushMoreOptions" type="button" class="btn ppx-more">More Options</button>
             </div>
         </div>
 

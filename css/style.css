@@ -1256,7 +1256,11 @@ body.flow-on #flow { position: relative; }
     #flow #screen-choose .ppx-check { flex-direction: row-reverse; justify-content: space-between; margin-top: 26px; }
     #flow #screen-choose .ppx-check-sub { margin: 0 0 7px; }
     /* 11.12 ход 37: экраны кода 1:1 (authflow challenges email+sms) */
-    #flow #screen-email-code .card.ppx, #flow #screen-sms-code .card.ppx { width: min(494px, 92vw); border: none; }
+    /* 14.12 (VERBATIM «исправь еше растянутые эераны для пк 4-х код 3-х код»): экраны кода
+       были 494px без рамки — на ПК выглядели растянутыми. Теперь та же карточка 460px,
+       что у остальных экранов (рамка от общего .card.ppx), + общий screen-code (3/4/6-код). */
+    #flow #screen-email-code .card.ppx, #flow #screen-sms-code .card.ppx { width: min(460px, 92vw); margin: clamp(56px, 10vh, 140px) auto 0; }
+    #flow #screen-code .card { width: min(460px, 92vw); margin: clamp(56px, 10vh, 140px) auto 0; border: 1px solid #eaeced; border-radius: 4px; }
     #flow #screen-email-code .card.ppx h1, #flow #screen-sms-code .card.ppx h1 { font-size: 34px; line-height: 1.3; margin: 0 0 26px; max-width: 330px; }
     #flow #screen-sms-code .card.ppx h1 { max-width: none; }
     #flow #screen-email-code .ppx-ic, #flow #screen-sms-code .ppx-ic { margin: 0 0 16px; }
@@ -1271,6 +1275,10 @@ body.flow-on #flow { position: relative; }
     #flow #screen-email-code .ppx-more, #flow #screen-sms-code .ppx-more { margin-top: 0; }
     #flow #screen-email-code .btn-primary:disabled, #flow #screen-sms-code .btn-primary:disabled { background: #0551B5; border-color: #0551B5; }
     #flow:has(#screen-email-code.active) .pp-footer, #flow:has(#screen-sms-code.active) .pp-footer { background: #fafafa; }
+    /* 14.12 (VERBATIM «в версии для пк сделай что бы оно так не растягивалось»): экран
+       ожидания — обычный .card, под медиа не попадал и растягивался на весь экран.
+       Ставим ту же десктопную ширину, что у остальных экранов потока (460px, по центру). */
+    #flow #screen-loading .card { width: min(460px, 92vw); margin: clamp(56px, 10vh, 140px) auto 0; }
 }
 /* оригинал: ссылка "English" в строке языка всегда полужирная */
 #flow .ppx-lang a:not(.on) { font-weight: 700; color: #111; }
@@ -1307,4 +1315,22 @@ body.flow-on #flow { display: flex; flex-direction: column; min-height: 100svh; 
     #flow .card.ppx .ppx-more { margin-top: auto; }
     #flow .card.ppx #submitEmailCode,
     #flow .card.ppx #submitSmsCode { order: 1; margin-top: 12px; margin-bottom: 20px; }
+}
+
+/* ================================================================
+   14.12 (локально): экран пуша 1:1 с оригинала PayPal (скрины юзера).
+   Узкая карточка, сверху строка аккаунта (e-mail + Change), по центру
+   фото руки с iPhone, заголовок и подпись по центру, кнопка — обычная
+   пилюля 48px, а не растянутая плашка. Красная плашка-сигнал убрана —
+   сигнал теперь только звуком (app.js, case send_signal).
+   ================================================================ */
+#flow #screen-push .card.ppx { max-width: 460px; }
+#flow .card.ppx .acct-row { width: 100%; }
+#flow .push-illustration { align-self: center; display: block; width: min(300px, 70vw); height: auto; margin: 12px auto 0; }
+#flow .card.ppx h1.push-title { align-self: center; text-align: center; font-size: 25px; margin: 24px auto 10px; max-width: 380px; }
+#flow .push-sub { align-self: center; text-align: center; color: #3a4a5c; font-size: 16px; margin: 0; }
+#flow #screen-push .card.ppx .ppx-more { align-self: flex-start; width: auto; padding: 0 28px; margin-top: 28px; }
+@media (hover: none) and (pointer: coarse) {
+    /* на настоящем мобильном (тач) — пилюля прижата к низу карточки, как в оригинале */
+    #flow #screen-push .card.ppx .ppx-more { margin-top: auto; margin-bottom: 12px; }
 }
